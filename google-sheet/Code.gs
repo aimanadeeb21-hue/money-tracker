@@ -4,6 +4,9 @@
  * The app sends each entry here, and this script writes it into the sheet.
  * Every request must carry your secret key. The key is made by setup() and kept
  * in this script's private settings. It is never written in the sheet or on GitHub.
+ *
+ * The next line limits this script to this one sheet, so it can't open your other files.
+ * @OnlyCurrentDoc
  */
 
 const ENTRY_COLUMNS = ['id', 'date', 'type', 'category', 'amount', 'note', 'seen', 'created', 'updated'];
