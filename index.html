@@ -13,40 +13,89 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<main>
-  <header><h1 id="today">Money Tracker</h1><span id="status" role="status"></span></header>
 
-  <form id="connect" class="card" hidden>
+<!-- Shown once on each device, until the sheet is connected -->
+<main id="connect" class="page narrow" hidden>
+  <header><h1>Money Tracker</h1></header>
+  <form id="connect-form" class="card">
     <h2>Connect your sheet</h2>
     <p class="soft">You only do this once on each device.</p>
     <label for="link">Web app link</label>
-    <input id="link" type="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec" required>
+    <input id="link" class="field" type="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec">
     <label for="key">Secret key</label>
-    <input id="key" type="password" autocomplete="off" required>
+    <input id="key" class="field" type="password" autocomplete="off">
     <p id="connect-error" class="error" role="alert"></p>
     <button class="main" type="submit">Connect</button>
   </form>
-
-  <form id="add" class="card" hidden>
-    <div class="amount"><span aria-hidden="true">$</span><input id="amount" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="Amount"></div>
-    <div class="cats" id="cats" role="group" aria-label="What was it for"></div>
-    <p id="add-error" class="error" role="alert"></p>
-    <button class="main" type="submit">Save</button>
-  </form>
-
-  <section id="recent" class="card" hidden>
-    <h2>In your Google Sheet</h2>
-    <ul id="list"></ul>
-  </section>
-
-  <section id="phone" class="card" hidden>
-    <h2>Connect your phone</h2>
-    <p class="soft">Scan this with your phone's camera. It holds your secret key, so don't screenshot it or share it.</p>
-    <button class="quiet" id="show-qr" type="button">Show the code</button>
-    <img id="qr" alt="Code to scan with your phone" hidden>
-  </section>
 </main>
+
+<main id="home" class="page" hidden>
+  <header><h1 id="today"></h1><a class="iconlink" id="to-settings" href="#settings" aria-label="Settings"></a></header>
+  <div class="cols">
+    <div class="col">
+      <form id="add" class="card stack" autocomplete="off">
+        <div class="switch" role="group" aria-label="Type">
+          <button type="button" data-type="expense" aria-pressed="true">Expense</button>
+          <button type="button" data-type="income" aria-pressed="false">Income</button>
+        </div>
+        <div class="amount">
+          <span aria-hidden="true">$</span><input id="amount" type="text" inputmode="decimal" placeholder="0" aria-label="Amount">
+          <span class="datebox"><span id="date-label" aria-hidden="true">Today</span><input id="date" type="date" aria-label="Date"></span>
+        </div>
+        <div id="cats" class="cats" role="group" aria-label="What was it for"></div>
+        <input id="note" class="field" type="text" maxlength="300" placeholder="What was it for? (optional)" aria-label="What was it for, optional">
+        <p id="add-error" class="error" role="alert"></p>
+        <button class="main" type="submit">Save</button>
+      </form>
+      <a id="to-logs" class="card row-link" href="#logs"><span><b>See all logs</b><small id="last-log"></small></span></a>
+      <section id="jar-card" class="card jar"><div id="jar-pic"></div><div class="grow"><p class="soft tight">Fun jar</p><p id="jar-amount" class="jar-amount"></p><p id="jar-owed" class="small" hidden></p></div><p id="jar-top" class="small right"></p></section>
+    </div>
+    <div class="col">
+      <section class="card">
+        <div class="between"><p class="soft tight">Total savings</p><p id="line-read" class="small" role="status"></p></div>
+        <p id="total" class="total"></p>
+        <button id="jar-switch" class="toggle" type="button" role="switch" aria-checked="false"><i aria-hidden="true"></i>Include fun jar</button>
+        <div id="set-total" hidden><p class="soft">Put in what you have now and the app will work it out from there.</p><button class="quiet" type="button">Set my total</button></div>
+        <div id="line" class="chart"></div>
+      </section>
+      <div class="pair">
+        <section class="card tightcard"><h2>This week</h2><div id="week-rows"></div><div id="week-chart" class="mini"></div></section>
+        <section class="card tightcard"><h2>This month</h2><div id="month-rows"></div><div id="month-chart" class="mini"></div></section>
+      </div>
+      <div class="twins">
+        <section class="card"><div class="between base"><h2>Expenses this week</h2><p id="week-sum" class="sum"></p></div><div id="week-list"></div></section>
+        <section class="card"><div class="between base"><h2>Expenses this month</h2><p id="month-sum" class="sum"></p></div><div id="month-list"></div></section>
+      </div>
+      <section class="card">
+        <div class="between"><h2>Spending vs saving</h2><p class="key"><span class="k-spent">Spent</span><span class="k-saved">Saved</span></p></div>
+        <p id="bars-read" class="small read" role="status"></p>
+        <div id="bars" class="chart"></div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<main id="logs" class="page narrow" hidden>
+  <header class="sub"><a class="iconlink back" href="#" aria-label="Back"></a><h1>All logs</h1></header>
+  <input id="search" class="field" type="search" placeholder="Search name, note or amount" aria-label="Search logs">
+  <div id="filters" class="chips" role="group" aria-label="Show"></div>
+  <div id="log-list"></div>
+</main>
+
+<main id="settings" class="page narrow" hidden>
+  <header class="sub"><a class="iconlink back" href="#" aria-label="Back"></a><h1>Settings</h1></header>
+  <div id="settings-list" class="stack"></div>
+</main>
+
+<main id="year" class="page narrow" hidden>
+  <header class="sub"><a class="iconlink back" href="#settings" aria-label="Back"></a><h1 id="year-name"></h1></header>
+  <div id="year-body" class="stack"></div>
+</main>
+
+<dialog id="sheet" aria-labelledby="sheet-title"><div class="sheet-in"><div class="between"><h2 id="sheet-title"></h2><button id="sheet-close" class="iconlink" type="button" aria-label="Close"></button></div><div id="sheet-body"></div></div></dialog>
+<div id="toast" role="status" hidden><span></span><button type="button" hidden>Undo</button></div>
+
 <script src="lib/qrcode.js"></script>
-<script src="app.js"></script>
+<script type="module" src="js/app.js"></script>
 </body>
 </html>

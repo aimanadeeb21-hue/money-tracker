@@ -1,0 +1,4 @@
+# Money files must never be uploaded here
+*.json
+*.csv
+*.xlsx
