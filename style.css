@@ -90,6 +90,9 @@ label { display: block; font-size: 14px; font-weight: 500; margin: 14px 0 6px; }
 .key span::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--spent); }
 .key .k-saved::before { background: var(--saved); }
 .read { margin-top: 6px; }
+.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.three small { display: block; font-size: 13px; color: var(--soft); }
+.three b { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .jar { display: flex; align-items: center; gap: 18px; }
 .jar-amount { font-size: 34px; font-weight: 600; line-height: 1.25; font-variant-numeric: tabular-nums; }
 

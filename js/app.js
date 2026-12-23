@@ -132,11 +132,14 @@ function linePoints(year, jarToo) {
   return pts;
 }
 function barMonths(year) {
-  return M.monthsOf(state.entries, year, M.today()).map(m => { const r = M.between(state.entries, m.ym + '-01', M.monthEnd(m.ym)); return { label: monthName(m.ym).slice(0, 3), name: monthName(m.ym), spent: r.expenses, saved: r.saved, future: m.future }; });
+  return M.monthsOf(state.entries, year, M.today()).map(m => { const r = M.between(state.entries, m.ym + '-01', M.monthEnd(m.ym)); return { label: monthName(m.ym).slice(0, 3), name: monthName(m.ym), income: r.income, spent: r.expenses, saved: r.saved, future: m.future }; });
 }
+/** The numbers above the bars are for the whole year, or for one month if you tap it. */
 function drawBars(host, read, year, pick, choose) {
-  const months = barMonths(year), at = pick !== undefined && months[pick] ? pick : months.map(m => m.future).lastIndexOf(false), m = months[at];
-  read.textContent = `${m.name}: spent ${$$(m.spent)}, saved ${$$(m.saved)}`;
+  const months = barMonths(year), m = months[pick];
+  const whole = M.between(state.entries, year + '-01-01', year + '-12-31'), r = m || { income: whole.income, spent: whole.expenses, saved: whole.saved };
+  const fact = (name, v, tone) => el('span', {}, el('small', {}, name), el('b', { class: tone }, $$(v)));
+  read.replaceChildren(el('p', { class: 'small' }, m ? m.name : 'All of ' + year), el('div', { class: 'three' }, fact('Income', r.income), fact('Spent', r.spent), fact('Saved', r.saved, r.saved < 0 ? 'down' : 'up')));
   Chart.barsChart(host, months, S.setting('goal'), 'Spending and saving each month', choose, pick);
 }
 
@@ -380,7 +383,7 @@ function leave() {
 let yearPick, yearLine;
 function drawYear(year) {
   const r = M.between(state.entries, year + '-01-01', year + '-12-31'), end = year + '-12-31' < M.today() ? year + '-12-31' : M.today();
-  const line = el('div', { class: 'chart' }), bars = el('div', { class: 'chart' }), read = el('p', { class: 'small read' }), list = el('div'), lineRead = el('p', { class: 'small' });
+  const line = el('div', { class: 'chart' }), bars = el('div', { class: 'chart' }), read = el('div', { class: 'read' }), list = el('div'), lineRead = el('p', { class: 'small' });
   const fact = (n, v, c) => el('div', {}, el('p', { class: 'small' }, n), el('p', { class: c }, $$(v)));
   $('year-name').textContent = year;
   $('year-body').replaceChildren(
