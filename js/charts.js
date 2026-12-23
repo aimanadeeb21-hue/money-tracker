@@ -56,28 +56,26 @@ export function lineChart(host, points, label, pick, chosen) {
 }
 
 /** months: [{ label, spent, saved, future }] */
-export function barsChart(host, months, goal, label, pick, chosen) {
+export function barsChart(host, months, goal, label) {
   const W = Math.max(240, host.clientWidth), H = W > 480 ? 230 : 184, bottom = H - 28, left = 38;
   const vals = months.flatMap(m => [m.spent, m.saved]);
   const t = ticks(Math.min(0, ...vals), Math.max(goal * 1.15, 100, ...vals), 2), a = t[0], b = t[t.length - 1];
   const y = v => bottom - (v - a) / (b - a) * (bottom - 12);
-  const s = svg('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'group', 'aria-label': label });
+  const s = svg('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': label });
   for (const v of t) {
     s.append(svg('path', { d: `M${left} ${y(v)}H${W}`, stroke: LINE }));
     if (!goal || Math.abs(y(v) - y(goal)) > 14) s.append(text(0, y(v) + 4, short(v)));
   }
   const step = (W - left) / months.length, bw = Math.min(26, Math.max(6, step * 0.3)), gap = Math.max(2, bw * 0.18);
   const mid = i => left + step * (i + 0.5);
-  const bar = (x, v, c, o) => { const h = Math.abs(y(v) - y(0)); return v ? svg('rect', { x, y: v > 0 ? y(v) : y(0), width: bw, height: Math.max(h, 2), rx: Math.min(3, bw / 3), fill: c, opacity: o }) : null; };
+  const bar = (x, v, c) => { const h = Math.abs(y(v) - y(0)); return v ? svg('rect', { x, y: v > 0 ? y(v) : y(0), width: bw, height: Math.max(h, 2), rx: Math.min(3, bw / 3), fill: c }) : null; };
   months.forEach((m, i) => {
-    const o = chosen === undefined || chosen === i ? 1 : 0.45;
-    for (const r of [bar(mid(i) - bw - gap / 2, m.spent, SPENT, o), bar(mid(i) + gap / 2, m.saved, SAVED, o)]) if (r) s.append(r);
-    s.append(text(mid(i), H - 8, m.label, { 'text-anchor': 'middle', fill: chosen === i ? INK : SOFT }));
+    for (const r of [bar(mid(i) - bw - gap / 2, m.spent, SPENT), bar(mid(i) + gap / 2, m.saved, SAVED)]) if (r) s.append(r);
+    s.append(text(mid(i), H - 8, m.label, { 'text-anchor': 'middle' }));
   });
   if (goal) {
     s.append(svg('path', { d: `M${left} ${y(goal)}H${W}`, stroke: INK, 'stroke-width': 1.2, 'stroke-dasharray': '5 4' }), text(0, y(goal) + 4, 'Goal', { fill: INK }));
   }
-  hits(s, months.map((m, i) => m.future ? null : mid(i)), 0, H, step, months.map(m => `${m.label}, spent ${dollars(m.spent)}, saved ${dollars(m.saved)}`), pick);
   host.replaceChildren(s);
 }
 

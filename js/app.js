@@ -104,7 +104,7 @@ $('add').addEventListener('submit', e => {
 
 /* ---------- home ---------- */
 
-let withJar = false, linePick, barPick;
+let withJar = false, linePick;
 try { withJar = localStorage.getItem('money-tracker-jar') === 'yes'; } catch (e) { /* default */ }
 $('jar-switch').onclick = () => { withJar = !withJar; try { localStorage.setItem('money-tracker-jar', withJar ? 'yes' : 'no'); } catch (e) { /* not kept */ } drawHome(); };
 $('set-total').querySelector('button').onclick = fixTotal;
@@ -132,15 +132,17 @@ function linePoints(year, jarToo) {
   return pts;
 }
 function barMonths(year) {
-  return M.monthsOf(state.entries, year, M.today()).map(m => { const r = M.between(state.entries, m.ym + '-01', M.monthEnd(m.ym)); return { label: monthName(m.ym).slice(0, 3), name: monthName(m.ym), income: r.income, spent: r.expenses, saved: r.saved, future: m.future }; });
+  return M.monthsOf(state.entries, year, M.today()).map(m => { const r = M.between(state.entries, m.ym + '-01', M.monthEnd(m.ym)); return { label: monthName(m.ym).slice(0, 3), name: monthName(m.ym), spent: r.expenses, saved: r.saved, future: m.future }; });
 }
-/** The numbers above the bars are for the whole year, or for one month if you tap it. */
-function drawBars(host, read, year, pick, choose) {
-  const months = barMonths(year), m = months[pick];
-  const whole = M.between(state.entries, year + '-01-01', year + '-12-31'), r = m || { income: whole.income, spent: whole.expenses, saved: whole.saved };
+/** The bars, month by month. The numbers above them are always for the whole year. */
+function drawBars(host, year) {
+  const months = barMonths(year);
+  Chart.barsChart(host, months, S.setting('goal'), 'Spending and saving each month. ' + months.filter(m => !m.future).map(m => `${m.name}: spent ${$$(m.spent)}, saved ${$$(m.saved)}`).join('. '));
+}
+function yearFacts(host, year) {
+  const r = M.between(state.entries, year + '-01-01', year + '-12-31');
   const fact = (name, v, tone) => el('span', {}, el('small', {}, name), el('b', { class: tone }, $$(v)));
-  read.replaceChildren(el('p', { class: 'small' }, m ? m.name : 'All of ' + year), el('div', { class: 'three' }, fact('Income', r.income), fact('Spent', r.spent), fact('Saved', r.saved, r.saved < 0 ? 'down' : 'up')));
-  Chart.barsChart(host, months, S.setting('goal'), 'Spending and saving each month', choose, pick);
+  host.replaceChildren(el('p', { class: 'small' }, 'All of ' + year), el('div', { class: 'three' }, fact('Income', r.income), fact('Spent', r.expenses), fact('Saved', r.saved, r.saved < 0 ? 'down' : 'up')));
 }
 
 function drawHome() {
@@ -163,7 +165,7 @@ function drawHome() {
   $('week-sum').textContent = $$(week.expenses); $('month-sum').textContent = $$(month.expenses);
   expenseList($('week-list'), week.list, 'Nothing spent yet this week.');
   expenseList($('month-list'), month.list, 'Nothing spent yet this month.');
-  drawBars($('bars'), $('bars-read'), year, barPick, i => { barPick = barPick === i ? undefined : i; drawHome(); });
+  yearFacts($('bars-read'), year); drawBars($('bars'), year);
 
   Chart.jar($('jar-pic'), jar.inJar / Math.max(top.amount * 4, jar.inJar, 1));
   $('jar-amount').textContent = $$(jar.inJar);
@@ -380,23 +382,23 @@ function leave() {
 
 /* ---------- a whole year ---------- */
 
-let yearPick, yearLine;
+let yearLine;
 function drawYear(year) {
   const r = M.between(state.entries, year + '-01-01', year + '-12-31'), end = year + '-12-31' < M.today() ? year + '-12-31' : M.today();
-  const line = el('div', { class: 'chart' }), bars = el('div', { class: 'chart' }), read = el('div', { class: 'read' }), list = el('div'), lineRead = el('p', { class: 'small' });
+  const line = el('div', { class: 'chart' }), bars = el('div', { class: 'chart' }), list = el('div'), lineRead = el('p', { class: 'small' });
   const fact = (n, v, c) => el('div', {}, el('p', { class: 'small' }, n), el('p', { class: c }, $$(v)));
   $('year-name').textContent = year;
   $('year-body').replaceChildren(
     el('section', { class: 'card facts' }, fact('Income', r.income), fact('Expenses', r.expenses), fact('Saved', r.saved, r.saved < 0 ? 'down' : 'up')),
     el('section', { class: 'card' }, el('div', { class: 'between' }, el('p', { class: 'soft tight' }, 'Total savings with the fun jar'), lineRead), el('p', { class: 'total' }, $$(savingsAt(end, true))), line),
     el('section', { class: 'card' }, el('div', { class: 'between base' }, el('h2', {}, 'Expenses'), el('p', { class: 'sum' }, $$(r.expenses))), list),
-    el('section', { class: 'card' }, el('div', { class: 'between' }, el('h2', {}, 'Spending vs saving'), el('p', { class: 'key' }, el('span', { class: 'k-spent' }, 'Spent'), el('span', { class: 'k-saved' }, 'Saved'))), read, bars),
+    el('section', { class: 'card' }, el('div', { class: 'between' }, el('h2', {}, 'Spending vs saving'), el('p', { class: 'key' }, el('span', { class: 'k-spent' }, 'Spent'), el('span', { class: 'k-saved' }, 'Saved'))), bars),
     el('button', { class: 'main', type: 'button', onclick: () => spreadsheet(year) }, `Save ${year} as a spreadsheet`));
   expenseList(list, r.list, 'Nothing spent.');
   const pts = linePoints(year, true);
   if (yearLine !== undefined && pts[yearLine]) lineRead.textContent = pts[yearLine].label + ': ' + $$(pts[yearLine].value);
   Chart.lineChart(line, pts, `Total savings in ${year}`, i => { yearLine = yearLine === i ? undefined : i; drawYear(year); }, yearLine);
-  drawBars(bars, read, year, yearPick, i => { yearPick = yearPick === i ? undefined : i; drawYear(year); });
+  drawBars(bars, year);
 }
 function spreadsheet(year) {
   const safe = s => '"' + String(s).replace(/^([=+\-@])/, "'$1").replace(/"/g, '""') + '"';
@@ -416,7 +418,7 @@ function draw() {
     if (screen === 'home') homeScroll = scrollY;
     for (const id of ['connect', 'home', 'logs', 'settings', 'year']) $(id).hidden = id !== next;
     if (next === 'logs') { view.months = 3; }
-    if (next === 'year') { yearPick = yearLine = undefined; }
+    if (next === 'year') { yearLine = undefined; }
     if (next === 'home') drawAdd();
     screen = next;
     scrollTo(0, next === 'home' ? homeScroll : 0);
