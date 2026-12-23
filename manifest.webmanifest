@@ -1,0 +1,15 @@
+{
+  "id": "/money-tracker/",
+  "name": "Money Tracker",
+  "short_name": "Money",
+  "start_url": "/money-tracker/",
+  "scope": "/money-tracker/",
+  "display": "standalone",
+  "background_color": "#08080B",
+  "theme_color": "#08080B",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#08080B">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; form-action 'none'; base-uri 'none'">
+<title>Money Tracker</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header><h1 id="today">Money Tracker</h1><span id="status" role="status"></span></header>
+
+  <form id="connect" class="card" hidden>
+    <h2>Connect your sheet</h2>
+    <p class="soft">You only do this once on each device.</p>
+    <label for="link">Web app link</label>
+    <input id="link" type="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec" required>
+    <label for="key">Secret key</label>
+    <input id="key" type="password" autocomplete="off" required>
+    <p id="connect-error" class="error" role="alert"></p>
+    <button class="main" type="submit">Connect</button>
+  </form>
+
+  <form id="add" class="card" hidden>
+    <div class="amount"><span aria-hidden="true">$</span><input id="amount" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="Amount"></div>
+    <div class="cats" id="cats" role="group" aria-label="What was it for"></div>
+    <p id="add-error" class="error" role="alert"></p>
+    <button class="main" type="submit">Save</button>
+  </form>
+
+  <section id="recent" class="card" hidden>
+    <h2>In your Google Sheet</h2>
+    <ul id="list"></ul>
+  </section>
+
+  <section id="phone" class="card" hidden>
+    <h2>Connect your phone</h2>
+    <p class="soft">Scan this with your phone's camera. It holds your secret key, so don't screenshot it or share it.</p>
+    <button class="quiet" id="show-qr" type="button">Show the code</button>
+    <img id="qr" alt="Code to scan with your phone" hidden>
+  </section>
+</main>
+<script src="lib/qrcode.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
