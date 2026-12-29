@@ -34,6 +34,10 @@ function look(type, name) {
   return buttons(type).find(b => b.name === name) || { icon: 'tag', color: '#B3B3BF' };
 }
 const funNames = () => new Set(buttons('expense').filter(b => b.jar).map(b => b.name));
+/** The pay that tops up the fun jar is the first income button, unless another one was picked. */
+const firstPay = () => buttons('income')[0].name;
+const jarPlan = () => M.jarPlan(state.settings.jarPay, S.setting('jar'));
+const jarNow = () => { const p = jarPlan().per[jarPlan().per.length - 1]; return { amount: p.amount, pay: p.pay || firstPay() }; };
 const needsSort = x => x.type === 'expense' && x.category === 'Other' && !x.note.trim();
 const label = x => x.type === 'adjustment' ? 'Correction' : x.category;
 
@@ -99,7 +103,8 @@ $('add').addEventListener('submit', e => {
   $('amount').value = $('note').value = ''; $('date').value = M.today(); draft.category = ''; dateLabel(); drawAdd();
   document.activeElement.blur();
   S.save(x);
-  toast(`Saved: ${x.category} ${$$(amount)}`);
+  const fun = M.topUp(x, jarPlan(), firstPay());
+  toast(`Saved: ${x.category} ${$$(amount)}` + (fun ? `. ${$$(fun)} went in the fun jar` : ''));
 });
 
 /* ---------- home ---------- */
@@ -109,7 +114,7 @@ try { withJar = localStorage.getItem('money-tracker-jar') === 'yes'; } catch (e)
 $('jar-switch').onclick = () => { withJar = !withJar; try { localStorage.setItem('money-tracker-jar', withJar ? 'yes' : 'no'); } catch (e) { /* not kept */ } drawHome(); };
 $('set-total').querySelector('button').onclick = fixTotal;
 
-const jarAt = day => M.jarOn(state.entries, S.setting('jar'), day, funNames());
+const jarAt = day => M.jarOn(state.entries, jarPlan(), day, funNames(), firstPay());
 function savingsAt(day, jarToo) { return M.cents(M.totalOn(state.entries, state.settings.opening, day) - (jarToo ? 0 : jarAt(day).inJar)); }
 
 function stats(host, r) {
@@ -151,7 +156,7 @@ function drawHome() {
   const last = all.filter(x => x.type !== 'adjustment').reduce((a, x) => (!a || x.created > a.created ? x : a), null);
   drawStatus(last);
 
-  const jar = jarAt(now), top = S.setting('jar').filter(p => p.from <= now).pop() || S.setting('jar')[0];
+  const jar = jarAt(now);
   $('total').textContent = $$(savingsAt(now, withJar));
   $('jar-switch').setAttribute('aria-checked', String(withJar));
   $('set-total').hidden = state.settings.opening !== undefined;
@@ -167,11 +172,11 @@ function drawHome() {
   expenseList($('month-list'), month.list, 'Nothing spent yet this month.');
   yearFacts($('bars-read'), year); drawBars($('bars'), year);
 
-  Chart.jar($('jar-pic'), jar.inJar / Math.max(top.amount * 4, jar.inJar, 1));
+  Chart.jar($('jar-pic'), jar.inJar / Math.max(jarNow().amount * 4, jar.inJar, 1));
   $('jar-amount').textContent = $$(jar.inJar);
   $('jar-owed').hidden = !jar.owed;
   $('jar-owed').textContent = `${$$(jar.owed)} came from savings. Your next top-up pays it back.`;
-  $('jar-top').textContent = `${$$(top.amount)} added\nMondays`;
+  $('jar-top').textContent = `${$$(jarNow().amount)} from each\n${jarNow().pay} pay`;
 }
 
 function drawStatus(last) {
@@ -220,7 +225,7 @@ function drawLogs() {
 
 function logRow(x) {
   const c = look(x.type, x.category), plus = M.signed(x) > 0;
-  const time = (when(x) || '').split(', ').pop(), small = [x.note, time].filter(Boolean).join(', ');
+  const time = (when(x) || '').split(', ').pop(), fun = M.topUp(x, jarPlan(), firstPay()), small = [x.note, fun && `${$$(fun)} to fun jar`, time].filter(Boolean).join(', ');
   return el('div', { class: 'log' }, icon(c.icon, c.color, 22),
     el('span', { class: 'what' }, label(x), small && el('small', {}, small)),
     needsSort(x) && el('button', { class: 'sort', type: 'button', onclick: () => sortIt(x) }, 'Sort'),
@@ -277,11 +282,11 @@ function sortIt(x) {
 
 function drawSettings() {
   const row = (name, side, fn, cls) => el('button', { class: 'set', type: 'button', onclick: fn }, el('span', { class: cls }, name), el('span', {}, side));
-  const now = M.today(), top = S.setting('jar')[S.setting('jar').length - 1], years = yearsWithData();
+  const now = M.today(), years = yearsWithData();
   $('settings-list').replaceChildren(
     el('div', { class: 'card list' },
       row(state.settings.opening === undefined ? 'Set my total' : 'Fix my total', $$(savingsAt(now, true)), fixTotal),
-      row('Fun jar top-up', `${$$(top.amount)} every Monday`, jarSetting),
+      row('Fun jar top-up', `${$$(jarNow().amount)} from each ${jarNow().pay} pay`, jarSetting),
       row('Savings goal', `${$$(S.setting('goal'))} a month`, goalSetting),
       row('Buttons', 'Add, rename, hide', () => buttonsSetting('expense'))),
     el('div', { class: 'card list' },
@@ -308,12 +313,19 @@ function fixTotal() {
     }, 'Save', field('Real total in your accounts', i)));
 }
 function jarSetting() {
-  const plan = S.setting('jar'), top = plan[plan.length - 1], i = input(String(top.amount), { inputmode: 'decimal' }), next = M.addDays(M.monday(M.today()), 7);
-  open('Fun jar top-up', el('p', { class: 'soft tight' }, `Goes in every Monday. A new amount starts on ${say(next, { weekday: 'long', day: 'numeric', month: 'long' })}.`), form(() => {
+  const plan = jarPlan(), now = M.today(), was = jarNow(), i = input(String(was.amount), { inputmode: 'decimal' });
+  let from = was.pay;
+  const cats = el('div', { class: 'cats', role: 'group', 'aria-label': 'Which pay it comes from' });
+  tiles(cats, 'income', from, n => { from = n; });
+  open('Fun jar top-up', el('p', { class: 'soft tight' }, 'This goes in the jar each time you log this pay. Nothing goes in until you do.'), form(() => {
     const v = M.readAmount(i.value);
     if (!(v >= 0) || v > 100000) return 'Type an amount, or 0 to stop.';
-    if (v !== top.amount) { S.setSettings({ jar: plan.filter(p => p.from < next).concat({ from: next, amount: v }) }); toast('Fun jar changed'); }
-  }, 'Save', field('Every Monday', i)));
+    if (v === was.amount && from === was.pay) return '';
+    // A pay already logged today keeps the old setting, so what you have logged never changes.
+    const start = state.entries.some(x => x.date === now && x.type === 'income' && (x.category === was.pay || x.category === from)) ? M.addDays(now, 1) : now;
+    S.setSettings({ jarPay: Object.assign({}, plan, { per: plan.per.map(p => Object.assign({ pay: firstPay() }, p)).filter(p => p.from < start).concat({ from: start, amount: v, pay: from }) }) });
+    toast('Fun jar changed');
+  }, 'Save', field('From each pay', i), el('p', { class: 'soft tight' }, 'Which pay does it come from?'), cats));
 }
 function goalSetting() {
   const i = input(String(S.setting('goal')), { inputmode: 'decimal' });
@@ -341,7 +353,7 @@ function oneButton(type, b) {
     if (!n) return 'Give it a name.';
     if (list.some(o => o !== b && o.name.toLowerCase() === n.toLowerCase())) return 'You already have a button with that name.';
     saveButtons(type, b ? list.map(o => o === b ? Object.assign({}, b, { name: n, icon: pic }) : o) : list.slice(0, -1).concat({ name: n, icon: pic, color }, list.slice(-1)));
-    if (b && n !== b.name) { const old = state.entries.filter(x => x.type === type && x.category === b.name).map(x => Object.assign({}, x, { category: n })); if (old.length) S.save(...old); }
+    if (b && n !== b.name) { const old = state.entries.filter(x => x.type === type && x.category === b.name).map(x => Object.assign({}, x, { category: n })); if (old.length) S.save(...old); const jp = state.settings.jarPay; if (type === 'income' && jp) S.setSettings({ jarPay: Object.assign({}, jp, { per: jp.per.map(p => p.pay === b.name ? Object.assign({}, p, { pay: n }) : p) }) }); }
     if (!b) toast(`Added ${n}`);
   }, b ? 'Save' : 'Add', field('Name', name), pics),
   b && el('button', { class: 'quiet', type: 'button', onclick: () => { saveButtons(type, list.map(o => o === b ? Object.assign({}, b, { hidden: !b.hidden }) : o)); buttonsSetting(type); } }, b.hidden ? 'Show this button' : 'Hide this button'));
@@ -353,7 +365,7 @@ function download(name, text, type) {
 }
 function backup() {
   const settings = {};
-  for (const k of ['opening', 'goal', 'jar', 'buttons']) if (state.settings[k] !== undefined) settings[k] = state.settings[k];
+  for (const k of ['opening', 'goal', 'jar', 'jarPay', 'buttons']) if (state.settings[k] !== undefined) settings[k] = state.settings[k];
   download(`Money Tracker backup ${M.today()}.json`, JSON.stringify({ app: 'money-tracker', version: 1, saved: new Date().toISOString(), settings, entries: state.entries }, null, 1), 'application/json');
   toast('Backup saved to your downloads');
 }

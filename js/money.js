@@ -19,27 +19,37 @@ export function totalOn(entries, opening, day) {
   return cents(sum);
 }
 
-function mondaysBetween(from, to) {
-  let first = monday(from);
-  if (first < from) first = addDays(first, 7);
-  return first > to ? 0 : Math.floor(Math.round((toDate(to) - toDate(first)) / 86400000) / 7) + 1;
+/**
+ * How the fun jar is set up: { since, start, per: [{ from, amount, pay }] }.
+ * It begins with "start" on the "since" day. After that, each pay you log puts "amount" in.
+ * per is a list, so changing the amount or the pay never rewrites the past.
+ * With no pay named, it is the first income button.
+ * The first version topped up every Monday, saved as [{ from, amount }]. Its first Monday becomes the start.
+ */
+export function jarPlan(saved, mondays) {
+  if (saved) return saved;
+  const [first, ...rest] = mondays;
+  return { since: first.from, start: first.amount, per: rest.length ? rest : [{ from: addDays(first.from, 7), amount: first.amount }] };
+}
+
+/** What one entry puts in the jar. Only a logged pay does, and never more than the pay itself. */
+export function topUp(x, plan, firstPay) {
+  if (x.type !== 'income') return 0;
+  const p = plan.per.filter(o => o.from <= x.date).pop();
+  return p && x.category === (p.pay || firstPay) ? Math.min(p.amount, x.amount) : 0;
 }
 
 /**
- * The fun jar. Every Monday a top-up goes in, and "Fun" expenses come out.
+ * What is in the jar. "Fun" expenses come out of it.
  * If you overspend, the balance goes below zero, so the next top-up pays savings back first.
- * plan is a list like [{ from: '2026-12-21', amount: 25 }], so changing the amount never rewrites the past.
  */
-export function jarOn(entries, plan, day, funNames) {
-  if (!plan.length || day < plan[0].from) return { inJar: 0, owed: 0 };
-  let sum = 0;
-  plan.forEach((p, i) => {
-    const next = plan[i + 1];
-    const end = next && addDays(next.from, -1) < day ? addDays(next.from, -1) : day;
-    if (p.from <= end) sum += p.amount * mondaysBetween(p.from, end);
-  });
+export function jarOn(entries, plan, day, funNames, firstPay) {
+  if (day < plan.since) return { inJar: 0, owed: 0 };
+  let sum = plan.start;
   for (const x of entries) {
-    if (x.type === 'expense' && funNames.has(x.category) && x.date >= plan[0].from && x.date <= day) sum -= x.amount;
+    if (x.date < plan.since || x.date > day) continue;
+    if (x.type === 'expense' && funNames.has(x.category)) sum -= x.amount;
+    sum += topUp(x, plan, firstPay);
   }
   sum = cents(sum);
   return { inJar: Math.max(0, sum), owed: Math.max(0, -sum) };

@@ -151,7 +151,7 @@ export function readFile(text) {
     return { id: x.id, date: x.date, type: x.type, category: String(x.category || 'Other').slice(0, 60), amount: x.amount, note: String(x.note || '').slice(0, 300), seen: x.seen === true, created: String(x.created || ''), updated: '' };
   });
   const settings = {};
-  for (const k of ['opening', 'goal', 'jar', 'buttons']) if (data.settings && data.settings[k] !== undefined && state.settings[k] === undefined) settings[k] = data.settings[k];
+  for (const k of ['opening', 'goal', 'jar', 'jarPay', 'buttons']) if (data.settings && data.settings[k] !== undefined && state.settings[k] === undefined) settings[k] = data.settings[k];
   return { fresh, settings, already: data.entries.length - fresh.length };
 }
 
